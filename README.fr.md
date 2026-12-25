@@ -1,48 +1,59 @@
 # QR Code Generator
 
-🇫🇷 Français | [🇬🇧 English](README.md)
+[Read in English](README.md)
 
-## Fonctionnalités
+Créez un code QR pour un lien, un réseau Wi-Fi ou un contact. Il est dessiné à sa vraie taille d'impression, et relu automatiquement pour vérifier qu'il fonctionne.
 
-- Génération de QR code à partir d’un texte ou d’une URL
-- Options avancées (taille, niveau de correction, couleurs)
-- Téléchargement en PNG, JPG ou SVG
-- Affichage/masquage des options
-- Raccourci clavier : `Ctrl+Enter` (ou `Cmd+Enter`) pour générer
+**[Ouvrir QR Code Generator](https://qr-code.sacic.me/)**
 
-## Lancer le projet
+![Un formulaire à gauche ; à droite, le code QR sur un tapis de coupe dont chaque carreau fait un centimètre](docs/screenshot.png)
 
-### Option simple
-1. Ouvrir `index.html` dans un navigateur.
+## Ce que ça fait
 
-### Option recommandée (serveur local)
-Si vous avez Node.js :
+- **Trois sortes de codes :** un lien ou du texte, un réseau Wi-Fi, une carte de contact. Les accents, les emojis et les autres alphabets fonctionnent.
+- **Dessiné pendant que vous écrivez.** Ce que vous téléchargez est toujours ce que vous voyez.
+- **Testé automatiquement.** La page scanne chaque code et vous avertit si le résultat diffère de ce que vous avez écrit, ou si les couleurs sont risquées.
+- **Vraie taille.** Choisissez la largeur imprimée : chaque carreau du tapis fait un centimètre. La page estime la distance de lecture et vous avertit quand le code est trop petit.
+- **Export :** SVG à la largeur imprimée, PNG et JPG jusqu'à 2400 px, copie, ou impression directe à la bonne taille.
+- **Options :** les couleurs, et la quantité de dommages que le code peut subir.
+
+La distance de lecture est une règle approximative : environ dix fois la largeur d'un code ordinaire, moins pour un code dense. Testez une copie imprimée avant d'en faire cent.
+
+L'interface est en anglais.
+
+## Vie privée
+
+Les mots de passe Wi-Fi et les contacts restent dans la page. Sa Content Security Policy bloque toute requête sortante, les librairies sont incluses dans le dépôt, et seul votre choix de thème est enregistré.
+
+Un code QR n'est pas chiffré : toute personne qui scanne un code Wi-Fi peut lire le mot de passe.
+
+## L'utiliser localement
 
 ```bash
-npx serve .
+git clone https://github.com/ValterBrani/QR-Code-Gen.git
 ```
 
-Puis ouvrir l’URL affichée (souvent `http://localhost:3000`).
+Ouvrez ensuite `index.html`. Il n'y a rien à compiler.
 
-## Dépendance externe
+| Fichier | Rôle |
+| --- | --- |
+| `js/payload.js` | Formats du texte, du Wi-Fi et des contacts |
+| `js/code.js` | Construit, dessine et relit le code |
+| `js/script.js` | La page |
+| `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) et [jsQR](https://github.com/cozmo/jsQR) |
 
-Le projet utilise la bibliothèque `qrcodejs` via CDN :
+Lancez les tests avec Node 22 ou plus récent :
 
-- https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js
+```bash
+node --test
+```
 
-## Agent custom
+## Agent expert QR
 
-Un prompt d’agent expert QR est disponible ici :
-
-- [.github/prompts/qr-expert.prompt.md](.github/prompts/qr-expert.prompt.md)
-
-Tu peux l’utiliser dans Copilot Chat pour obtenir des revues ciblées et des suggestions d’amélioration du générateur QR.
-
-## Notes
-
-- Projet 100% front-end, sans backend.
-- Aucune étape de build n’est nécessaire.
+[`.github/agents/qr-expert.agent.md`](.github/agents/qr-expert.agent.md) est un prompt pour Copilot Chat, pour des revues centrées sur les codes QR.
 
 ## Licence
 
-Ce projet est sous licence MIT. Voir [LICENSE](LICENSE).
+[MIT](LICENSE). Les librairies gardent leur propre licence, indiquée dans [`vendor/`](vendor/README.md). La police Barlow est sous [licence SIL Open Font](fonts/OFL.txt).
+
+QR Code est une marque déposée de DENSO WAVE INCORPORATED.

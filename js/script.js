@@ -1,191 +1,204 @@
-const qrForm = document.getElementById('qrForm');
-const qrType = document.getElementById('qrType');
-const qrText = document.getElementById('qrText');
-const textFields = document.getElementById('textFields');
-const wifiFields = document.getElementById('wifiFields');
-const wifiSsid = document.getElementById('wifiSsid');
-const wifiSecurity = document.getElementById('wifiSecurity');
-const wifiPassword = document.getElementById('wifiPassword');
-const wifiHidden = document.getElementById('wifiHidden');
-const vcardFields = document.getElementById('vcardFields');
-const vcardFirstName = document.getElementById('vcardFirstName');
-const vcardLastName = document.getElementById('vcardLastName');
-const vcardOrganization = document.getElementById('vcardOrganization');
-const vcardEmail = document.getElementById('vcardEmail');
-const vcardPhone = document.getElementById('vcardPhone');
-const vcardWebsite = document.getElementById('vcardWebsite');
-const qrSize = document.getElementById('qrSize');
-const qrLevel = document.getElementById('qrLevel');
-const qrFgColor = document.getElementById('qrFgColor');
-const qrBgColor = document.getElementById('qrBgColor');
-const downloadFormat = document.getElementById('downloadFormat');
-const generateBtn = document.getElementById('generateBtn');
-const downloadBtn = document.getElementById('downloadBtn');
-const resetBtn = document.getElementById('resetBtn');
-const toggleBtn = document.getElementById('toggleOptions');
-const optionsFieldset = document.getElementById('optionsFieldset');
-const qrContainer = document.getElementById('qrcode');
+/* The page: reads the form, shows the code on the mat, exports it. The rest is in payload.js and code.js. */
+(function () {
+    'use strict';
 
-let qrCode = null;
+    const { Payload, Code } = window;
+    const $ = (id) => document.getElementById(id);
+    const form = $('form');
 
-function getCorrectLevel() {
-  const levels = {
-    L: QRCode.CorrectLevel.L,
-    M: QRCode.CorrectLevel.M,
-    Q: QRCode.CorrectLevel.Q,
-    H: QRCode.CorrectLevel.H,
-  };
-  return levels[qrLevel.value] || QRCode.CorrectLevel.M;
-}
+    let current = null; // { text, code, name } when there is a code to export
 
-function clearQr() {
-  qrContainer.innerHTML = '';
-}
+    /* ---------- What to encode ---------- */
 
-function escapeWifiValue(value) {
-  return value.replace(/([\\;,:\"])/g, '\\$1');
-}
+    const type = () => form.elements.type.value;
 
-function buildVcardPayload() {
-  const firstName = vcardFirstName.value.trim();
-  const lastName = vcardLastName.value.trim();
-
-  if (!firstName || !lastName) {
-    alert('Please enter first and last name for the vCard.');
-    return null;
-  }
-
-  const organization = vcardOrganization.value.trim();
-  const email = vcardEmail.value.trim();
-  const phone = vcardPhone.value.trim();
-  const website = vcardWebsite.value.trim();
-
-  let vcard = 'BEGIN:VCARD\n';
-  vcard += 'VERSION:3.0\n';
-  vcard += `FN:${firstName} ${lastName}\n`;
-  vcard += `N:${lastName};${firstName};;;\n`;
-  
-  if (organization) vcard += `ORG:${organization}\n`;
-  if (email) vcard += `EMAIL:${email}\n`;
-  if (phone) vcard += `TEL:${phone}\n`;
-  if (website) vcard += `URL:${website}\n`;
-  
-  vcard += 'END:VCARD';
-
-  return vcard;
-}
-
-function getQrValue() {
-  if (qrType.value === 'wifi') {
-    const ssid = wifiSsid.value.trim();
-
-    if (!ssid) {
-      alert('Please enter the Wi-Fi network name (SSID).');
-      return null;
+    function readForm() {
+        if (type() === 'wifi') {
+            return Payload.wifi({
+                ssid: $('ssid').value,
+                password: $('password').value,
+                security: $('security').value,
+                hidden: $('hidden-network').checked,
+            });
+        }
+        if (type() === 'contact') {
+            const names = ['firstName', 'lastName', 'organization', 'title', 'phone', 'email', 'website'];
+            return Payload.contact(Object.fromEntries(names.map((name) => [name, $(name).value])));
+        }
+        return Payload.plain($('text').value);
     }
 
-    const security = wifiSecurity.value;
-    const password = wifiPassword.value.trim();
-    const hidden = wifiHidden.checked ? 'true' : 'false';
-    const safeSsid = escapeWifiValue(ssid);
-    const safePassword = escapeWifiValue(password);
-    const passwordPart = security === 'nopass' ? '' : `P:${safePassword};`;
+    // "qr-sacic-me", "qr-wifi-maison", "qr-nedim-sacic"
+    function fileName() {
+        const source = {
+            plain: () => $('text').value.trim().replace(/^https?:\/\/(?:www\.)?/i, ''),
+            wifi: () => `wifi ${$('ssid').value}`,
+            contact: () => [$('firstName').value, $('lastName').value].join(' ').trim() || $('organization').value,
+        }[type()]();
+        const slug = source.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40).replace(/^-+|-+$/g, '');
+        return slug ? `qr-${slug}` : 'qr-code';
+    }
 
-    return `WIFI:T:${security};S:${safeSsid};${passwordPart}H:${hidden};;`;
-  }
+    /* ---------- Drawing ---------- */
 
-  if (qrType.value === 'vcard') {
-    return buildVcardPayload();
-  }
+    const colors = () => ({ dark: $('dark').value, light: $('light').value });
+    const centimetres = () => Number($('width').value);
+    const inCentimetres = (n) => `${n.toLocaleString('en', { maximumFractionDigits: 1 })} cm`;
 
-  const value = qrText.value.trim();
-  if (!value) {
-    alert('Please enter text or a URL.');
-    return null;
-  }
-  return value;
-}
+    function say(tone, verdict, detail = '') {
+        $('verdict').dataset.tone = tone;
+        if ($('verdict').textContent !== verdict) $('verdict').textContent = verdict;
+        $('detail').textContent = detail;
+    }
 
-function updateTypeFields() {
-  const type = qrType.value;
-  textFields.hidden = type !== 'text';
-  wifiFields.hidden = type !== 'wifi';
-  vcardFields.hidden = type !== 'vcard';
-}
+    function drawSize() {
+        const width = centimetres();
+        $('width-value').textContent = inCentimetres(width);
+        $('sticker').style.setProperty('--cm', `calc(var(--side) / ${width})`);
 
-function generateQrCode() {
-  const value = getQrValue();
-  if (!value) {
-    return;
-  }
+        // Whole centimetres, spaced out when they get too close to read.
+        const step = width > 12 ? 5 : width > 7 ? 2 : 1;
+        for (const [id, side] of [['ruler-top', 'left'], ['ruler-left', 'top']]) {
+            const marks = [];
+            for (let n = 0; n <= width; n += step) {
+                const mark = document.createElement('span');
+                mark.textContent = n;
+                mark.style[side] = `${(n / width) * 100}%`;
+                marks.push(mark);
+            }
+            $(id).replaceChildren(...marks);
+        }
 
-  clearQr();
+        if (!current) { $('distance').textContent = ''; return; }
+        const smallest = Code.smallestWidth(current.code);
+        if (width < smallest) {
+            $('distance').textContent = `Too small for this much data. Print it at least ${inCentimetres(smallest)} wide.`;
+        } else {
+            const distance = Code.scanDistance(current.code, width);
+            const rounded = distance < 100 ? `${Math.max(5, Math.round(distance / 5) * 5)} cm` : `${(distance / 100).toLocaleString('en', { maximumFractionDigits: 1 })} m`;
+            $('distance').textContent = `Can be scanned from about ${rounded} away.`;
+        }
+        $('distance').classList.toggle('problem', width < smallest);
+    }
 
-  const size = parseInt(qrSize.value, 10);
+    function draw() {
+        const { text, missing, note } = readForm();
+        const code = text ? Code.build(text, $('level').value) : null;
+        current = code && { text, code, name: fileName() };
 
-  qrCode = new QRCode(qrContainer, {
-    text: value,
-    width: size,
-    height: size,
-    colorDark: qrFgColor.value,
-    colorLight: qrBgColor.value,
-    correctLevel: getCorrectLevel(),
-  });
+        $('link-hint').hidden = !Payload.completeLink($('text').value);
+        $('password-field').hidden = $('security').value === 'nopass';
+        $('content').textContent = text || 'Nothing yet.';
+        for (const id of ['download', 'copy', 'print', 'format']) $(id).disabled = !current;
+        $('code').toggleAttribute('hidden', !current);
+        $('blank').toggleAttribute('hidden', Boolean(current));
 
-  downloadBtn.disabled = false;
-}
+        if (code) {
+            const { dark, light } = colors();
+            $('code').setAttribute('viewBox', `0 0 ${code.size} ${code.size}`);
+            $('code-back').setAttribute('width', code.size);
+            $('code-back').setAttribute('height', code.size);
+            $('code-back').setAttribute('fill', light);
+            $('code-front').setAttribute('d', Code.pathOf(code));
+            $('code-front').setAttribute('fill', dark);
+        }
+        drawSize();
 
-function downloadQr() {
-  const format = downloadFormat.value;
-  const canvas = qrContainer.querySelector('canvas');
-  const link = document.createElement('a');
+        if (missing) { say('', 'No code yet', missing); return; }
+        if (!code) {
+            const size = new TextEncoder().encode(text).length.toLocaleString('en');
+            say('bad', 'Too long for a QR code', `This is ${size} bytes. Shorten the text, or choose a lower damage tolerance.`);
+            return;
+        }
+        const problem = Code.colorProblem($('dark').value, $('light').value);
+        if (!Code.readsBack(code, text, colors())) say('bad', 'The test scan failed', problem || 'Try other colours or a shorter text.');
+        else if (problem) say('warn', 'Some phones will miss this code', problem);
+        else say('good', 'Tested, it works', note || 'A scan gives back exactly what you entered.');
+    }
 
-  if (!canvas) {
-    alert('Please generate a QR code first.');
-    return;
-  }
+    let timer;
+    form.addEventListener('input', (event) => {
+        if (event.target.id === 'width') { drawSize(); return; }
+        clearTimeout(timer);
+        timer = setTimeout(draw, current && current.code.modules > 100 ? 250 : 60);
+    });
+    form.addEventListener('submit', (event) => event.preventDefault());
 
-  if (format === 'png') {
-    link.href = canvas.toDataURL('image/png');
-    link.download = 'qrcode.png';
-    link.click();
-  } else if (format === 'jpg') {
-    link.href = canvas.toDataURL('image/jpeg', 0.95);
-    link.download = 'qrcode.jpg';
-    link.click();
-  } else if (format === 'svg') {
-    const svgData = canvas.toDataURL('image/svg+xml');
-    const svg = atob(svgData.split(',')[1] || '');
-    const blob = new Blob([svg], { type: 'image/svg+xml' });
-    link.href = URL.createObjectURL(blob);
-    link.download = 'qrcode.svg';
-    link.click();
-    URL.revokeObjectURL(link.href);
-  }
-}
+    // Exports always use what is on the form now, even right after a keystroke.
+    function latest() {
+        clearTimeout(timer);
+        draw();
+        return current;
+    }
 
-generateBtn.addEventListener('click', generateQrCode);
-downloadBtn.addEventListener('click', downloadQr);
-resetBtn.addEventListener('click', clearQr);
-qrType.addEventListener('change', updateTypeFields);
+    /* ---------- Form ---------- */
 
-qrForm.addEventListener('reset', () => {
-  setTimeout(() => {
-    downloadBtn.disabled = true;
-    updateTypeFields();
-  }, 0);
-});
+    for (const radio of form.elements.type) {
+        radio.addEventListener('change', () => {
+            for (const group of document.querySelectorAll('.fields')) group.hidden = group.dataset.type !== type();
+        });
+    }
 
-qrText.addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-    generateQrCode();
-  }
-});
+    $('link-fix').addEventListener('click', () => {
+        $('text').value = Payload.completeLink($('text').value);
+        $('text').focus();
+        draw();
+    });
 
-toggleBtn.addEventListener('click', () => {
-  optionsFieldset.classList.toggle('hidden');
-  const isHidden = optionsFieldset.classList.contains('hidden');
-  toggleBtn.textContent = isHidden ? '▶ Show Options' : '▼ Hide Options';
-});
+    $('password-show').addEventListener('click', () => {
+        const shown = $('password').classList.toggle('masked') === false;
+        $('password-show').textContent = shown ? 'Hide' : 'Show';
+        $('password-show').setAttribute('aria-pressed', String(shown));
+    });
 
-updateTypeFields();
+    /* ---------- Export ---------- */
+
+    const toBlob = (canvas, kind) => new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The browser could not make the image'))), kind, 0.95);
+    });
+
+    function drawImage(width) {
+        const canvas = document.createElement('canvas');
+        Code.drawOn(canvas, current.code, { ...colors(), width });
+        return canvas;
+    }
+
+    // A short confirmation on the button itself.
+    function confirmOn(button, message) {
+        button.dataset.label = button.dataset.label || button.textContent;
+        button.textContent = message;
+        clearTimeout(button.timer);
+        button.timer = setTimeout(() => { button.textContent = button.dataset.label; }, 1800);
+    }
+
+    $('download').addEventListener('click', async () => {
+        if (!latest()) return;
+        const [kind, width] = $('format').value.split('-');
+        const blob = kind === 'svg'
+            ? new Blob([Code.toSvg(current.code, { ...colors(), centimetres: centimetres() })], { type: 'image/svg+xml' })
+            : await toBlob(drawImage(Number(width)), kind === 'jpg' ? 'image/jpeg' : 'image/png');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${current.name}.${kind}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    });
+
+    $('copy').addEventListener('click', async () => {
+        if (!latest()) return;
+        try {
+            // The promise goes inside ClipboardItem: Safari requires it.
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(drawImage(1200), 'image/png') })]);
+            confirmOn($('copy'), 'Copied');
+        } catch {
+            confirmOn($('copy'), 'Copy blocked');
+        }
+    });
+
+    $('print').addEventListener('click', () => { if (latest()) window.print(); });
+    window.addEventListener('beforeprint', () => { $('sticker').style.setProperty('--printed', `${centimetres()}cm`); });
+
+    // The browser can put old values back after a reload.
+    for (const group of document.querySelectorAll('.fields')) group.hidden = group.dataset.type !== type();
+    draw();
+})();

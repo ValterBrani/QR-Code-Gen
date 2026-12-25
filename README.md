@@ -1,48 +1,57 @@
 # QR Code Generator
 
-[🇫🇷 Français](README.fr.md) | 🇬🇧 English
+[Lire en français](README.fr.md)
 
-## Features
+Make a QR code for a link, a Wi-Fi network or a contact. It is drawn at its real printed size, and read back automatically to check that it works.
 
-- Generate QR codes from text or URLs
-- Advanced options (size, error correction level, colors)
-- Download as PNG, JPG, or SVG
-- Show/hide options panel
-- Keyboard shortcut: `Ctrl+Enter` (or `Cmd+Enter`) to generate
+**[Open QR Code Generator](https://qr-code.sacic.me/)**
 
-## Run the Project
+![A form on the left; on the right, the QR code on a cutting mat whose squares are one centimetre](docs/screenshot.png)
 
-### Simple option
-1. Open `index.html` in a browser.
+## What it does
 
-### Recommended option (local server)
-If you have Node.js:
+- **Three kinds of code:** a link or text, a Wi-Fi network, a contact card. Accents, emoji and other alphabets work.
+- **Drawn as you type.** What you download is always what you see.
+- **Tested automatically.** Each code is scanned by the page, which tells you if the result differs from what you typed, or if the colours are risky.
+- **Real size.** Choose the printed width: each square of the mat is one centimetre. The page estimates the scanning distance and warns you when the code is too small.
+- **Export:** SVG at the printed width, PNG and JPG up to 2400 px, copy, or print directly at the right size.
+- **Options:** colours, and how much damage the code can take.
+
+The scanning distance is a rule of thumb: about ten times the width of an ordinary code, less for a dense one. Test a printed copy before you make a hundred.
+
+## Privacy
+
+Wi-Fi passwords and contacts stay in the page. Its Content Security Policy blocks every outgoing request, the libraries are included in the repository, and only your theme choice is saved.
+
+A QR code isn't encrypted: anyone who scans a Wi-Fi code can read the password.
+
+## Run it locally
 
 ```bash
-npx serve .
+git clone https://github.com/ValterBrani/QR-Code-Gen.git
 ```
 
-Then open the displayed URL (usually `http://localhost:3000`).
+Then open `index.html`. There is nothing to build.
 
-## External Dependency
+| File | Role |
+| --- | --- |
+| `js/payload.js` | Text, Wi-Fi and contact formats |
+| `js/code.js` | Builds, draws and reads back the code |
+| `js/script.js` | The page |
+| `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) and [jsQR](https://github.com/cozmo/jsQR) |
 
-This project uses the `qrcodejs` library via CDN:
+Run the tests with Node 22 or later:
 
-- https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js
+```bash
+node --test
+```
 
-## Custom Agent
+## QR expert agent
 
-A custom QR expert agent prompt is available at:
-
-- [.github/prompts/qr-expert.prompt.md](.github/prompts/qr-expert.prompt.md)
-
-Use it in Copilot Chat to get focused QR code code-review and improvement suggestions.
-
-## Notes
-
-- 100% front-end project, no backend.
-- No build step is required.
+[`.github/agents/qr-expert.agent.md`](.github/agents/qr-expert.agent.md) is a prompt for Copilot Chat, for reviews focused on QR codes.
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+[MIT](LICENSE). The libraries keep their own licenses, listed in [`vendor/`](vendor/README.md). The Barlow font is under the [SIL Open Font License](fonts/OFL.txt).
+
+QR Code is a registered trademark of DENSO WAVE INCORPORATED.
