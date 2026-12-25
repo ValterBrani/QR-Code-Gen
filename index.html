@@ -1,164 +1,167 @@
 <!DOCTYPE html>
-<html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Wi-Fi passwords and contacts are typed here: the browser refuses every request the page could make. -->
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light dark">
+    <meta name="description" content="Make a QR code for a link, a Wi-Fi network or a contact, at its real printed size. Each code is read back to check that it works.">
     <title>QR Code Generator</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="stylesheet" href="css/style.css" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  </head>
-  <body>
-    <main class="container">
-      <h1>QR Code Generator</h1>
-      <p>Configure your options and generate a personalized QR code.</p>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/theme.js"></script>
+    <script src="vendor/qrcode.js" defer></script>
+    <script src="vendor/jsQR.js" defer></script>
+    <script src="js/payload.js" defer></script>
+    <script src="js/code.js" defer></script>
+    <script src="js/script.js" defer></script>
+</head>
 
-      <form id="qrForm">
-        <div class="form-group">
-          <label for="qrType">QR Type</label>
-          <select id="qrType">
-            <option value="text" selected>Text / URL</option>
-            <option value="wifi">Wi-Fi</option>
-            <option value="vcard">vCard (Contact)</option>
-          </select>
+<body>
+    <div class="form-side">
+        <header>
+            <h1>QR Code Generator</h1>
+            <button type="button" class="quiet" id="theme">Dark theme</button>
+        </header>
+
+        <noscript>
+            <p>This page needs JavaScript to make the code.</p>
+        </noscript>
+
+        <form id="form" autocomplete="off">
+            <fieldset class="types">
+                <legend>What the code opens</legend>
+                <label><input type="radio" name="type" value="plain" checked><span>Link or text</span></label>
+                <label><input type="radio" name="type" value="wifi"><span>Wi-Fi</span></label>
+                <label><input type="radio" name="type" value="contact"><span>Contact</span></label>
+            </fieldset>
+
+            <div class="fields" data-type="plain">
+                <div class="field">
+                    <label for="text">Link or text</label>
+                    <textarea id="text" rows="3" spellcheck="false" placeholder="https://example.com"></textarea>
+                    <p class="hint" id="link-hint" hidden>Phones open this as a link only if it starts with https://. <button type="button" class="link" id="link-fix">Add it</button></p>
+                </div>
+            </div>
+
+            <div class="fields" data-type="wifi" hidden>
+                <div class="field">
+                    <label for="ssid">Network name</label>
+                    <input type="text" id="ssid" spellcheck="false" autocapitalize="off">
+                </div>
+                <div class="pair">
+                    <div class="field">
+                        <label for="security">Security</label>
+                        <select id="security">
+                            <option value="WPA">WPA, WPA2 or WPA3</option>
+                            <option value="WEP">WEP</option>
+                            <option value="nopass">None</option>
+                        </select>
+                    </div>
+                    <div class="field" id="password-field">
+                        <div class="label-row">
+                            <label for="password">Password</label>
+                            <button type="button" class="link" id="password-show" aria-pressed="false">Show</button>
+                        </div>
+                        <input type="text" class="masked" id="password" placeholder=" " spellcheck="false" autocapitalize="off">
+                    </div>
+                </div>
+                <label class="check"><input type="checkbox" id="hidden-network"> The network is hidden</label>
+            </div>
+
+            <div class="fields" data-type="contact" hidden>
+                <div class="pair">
+                    <div class="field"><label for="firstName">First name</label><input type="text" id="firstName"></div>
+                    <div class="field"><label for="lastName">Last name</label><input type="text" id="lastName"></div>
+                </div>
+                <div class="pair">
+                    <div class="field"><label for="organization">Organization</label><input type="text" id="organization"></div>
+                    <div class="field"><label for="title">Job title</label><input type="text" id="title"></div>
+                </div>
+                <div class="pair">
+                    <div class="field"><label for="phone">Phone</label><input type="tel" id="phone"></div>
+                    <div class="field"><label for="email">Email</label><input type="email" id="email" spellcheck="false"></div>
+                </div>
+                <div class="field"><label for="website">Website</label><input type="text" inputmode="url" id="website" spellcheck="false" autocapitalize="off"></div>
+            </div>
+
+            <div class="look">
+                <div class="field">
+                    <div class="label-row">
+                        <label for="width">Printed width</label>
+                        <output for="width" id="width-value"></output>
+                    </div>
+                    <input type="range" id="width" min="1.5" max="20" step="0.5" value="4">
+                    <p class="hint" id="distance"></p>
+                </div>
+                <div class="pair">
+                    <div class="field">
+                        <span class="label" id="colors-label">Colours</span>
+                        <div class="colors" role="group" aria-labelledby="colors-label">
+                            <label><input type="color" id="dark" value="#000000"> Code</label>
+                            <label><input type="color" id="light" value="#ffffff"> Background</label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="level">Still works when damaged</label>
+                        <select id="level">
+                            <option value="L">Up to 7%</option>
+                            <option value="M" selected>Up to 15%</option>
+                            <option value="Q">Up to 25%</option>
+                            <option value="H">Up to 30%</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <details>
+                <summary>See what the code contains</summary>
+                <pre id="content" tabindex="0"></pre>
+            </details>
+        </form>
+
+        <footer>
+            <p>What you type stays in this page: its security policy blocks every outgoing request.</p>
+            <p><a href="https://github.com/ValterBrani/QR-Code-Gen" rel="noopener noreferrer">Source on GitHub</a></p>
+        </footer>
+    </div>
+
+    <main class="mat" aria-label="Your code">
+        <div class="stage">
+            <div class="sticker" id="sticker">
+                <div class="grid" aria-hidden="true"></div>
+                <div class="ruler ruler-top" id="ruler-top" aria-hidden="true"></div>
+                <div class="ruler ruler-left" id="ruler-left" aria-hidden="true"></div>
+                <svg id="code" role="img" aria-label="QR code" shape-rendering="crispEdges" hidden><rect id="code-back"></rect><path id="code-front"></path></svg>
+                <svg class="blank" id="blank" viewBox="0 0 29 29" aria-hidden="true" shape-rendering="crispEdges">
+                    <path d="M4 4h7v7h-7zM18 4h7v7h-7zM4 18h7v7h-7z" class="blank-ring"></path>
+                    <path d="M6 6h3v3h-3zM20 6h3v3h-3zM6 20h3v3h-3z" class="blank-dot"></path>
+                </svg>
+            </div>
         </div>
-
-        <!-- Text / URL -->
-        <div class="form-group" id="textFields">
-          <label for="qrText">Text / URL <span class="required">*</span></label>
-          <textarea id="qrText" rows="4" placeholder="https://example.com" required></textarea>
+        <div class="result">
+            <p class="verdict" id="verdict" role="status"></p>
+            <p class="detail" id="detail"></p>
+            <div class="export">
+                <label for="format" class="hidden-label">File format</label>
+                <select id="format">
+                    <option value="svg">SVG, sharp at any size</option>
+                    <option value="png-600">PNG, 600 px</option>
+                    <option value="png-1200" selected>PNG, 1200 px</option>
+                    <option value="png-2400">PNG, 2400 px</option>
+                    <option value="jpg-1200">JPG, 1200 px</option>
+                    <option value="jpg-2400">JPG, 2400 px</option>
+                </select>
+                <button type="button" class="primary" id="download">Download</button>
+                <button type="button" id="copy">Copy image</button>
+                <button type="button" id="print">Print</button>
+            </div>
         </div>
-
-        <!-- Wi-Fi -->
-        <div id="wifiFields" hidden>
-          <div class="form-group">
-            <label for="wifiSsid">Network Name (SSID) <span class="required">*</span></label>
-            <input type="text" id="wifiSsid" placeholder="MyWiFi" />
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="wifiSecurity">Security</label>
-              <select id="wifiSecurity">
-                <option value="WPA" selected>WPA/WPA2/WPA3</option>
-                <option value="WEP">WEP</option>
-                <option value="nopass">Open (No password)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="wifiPassword">Password</label>
-              <input type="text" id="wifiPassword" placeholder="********" />
-            </div>
-          </div>
-
-          <div class="form-group checkbox-group">
-            <label for="wifiHidden" class="checkbox-label">
-              <input type="checkbox" id="wifiHidden" /> Hidden network
-            </label>
-          </div>
-        </div>
-
-        <!-- vCard -->
-        <div id="vcardFields" hidden>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vcardFirstName">First Name <span class="required">*</span></label>
-              <input type="text" id="vcardFirstName" placeholder="John" />
-            </div>
-
-            <div class="form-group">
-              <label for="vcardLastName">Last Name <span class="required">*</span></label>
-              <input type="text" id="vcardLastName" placeholder="Doe" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="vcardOrganization">Organization</label>
-            <input type="text" id="vcardOrganization" placeholder="My Company" />
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vcardEmail">Email</label>
-              <input type="email" id="vcardEmail" placeholder="john@example.com" />
-            </div>
-
-            <div class="form-group">
-              <label for="vcardPhone">Phone</label>
-              <input type="tel" id="vcardPhone" placeholder="+1234567890" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="vcardWebsite">Website</label>
-            <input type="url" id="vcardWebsite" placeholder="https://example.com" />
-          </div>
-        </div>
-
-        <!-- Options -->
-        <div class="options-toggle">
-          <button type="button" id="toggleOptions" class="toggle-btn">▼ Show Options</button>
-        </div>
-        <fieldset id="optionsFieldset" class="hidden">
-          <legend>Options</legend>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="qrSize">Size</label>
-              <select id="qrSize">
-                <option value="200">Small (200px)</option>
-                <option value="300" selected>Medium (300px)</option>
-                <option value="400">Large (400px)</option>
-                <option value="500">Extra Large (500px)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="qrLevel">Error Correction</label>
-              <select id="qrLevel">
-                <option value="L">L (7%)</option>
-                <option value="M" selected>M (15%)</option>
-                <option value="Q">Q (25%)</option>
-                <option value="H">H (30%)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="qrFgColor">Foreground Color</label>
-              <input type="color" id="qrFgColor" value="#000000" />
-            </div>
-
-            <div class="form-group">
-              <label for="qrBgColor">Background Color</label>
-              <input type="color" id="qrBgColor" value="#ffffff" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="downloadFormat">Download Format</label>
-            <select id="downloadFormat">
-              <option value="png" selected>PNG</option>
-              <option value="jpg">JPG</option>
-              <option value="svg">SVG</option>
-            </select>
-          </div>
-        </fieldset>
-
-        <div class="actions">
-          <button type="button" id="generateBtn">Generate</button>
-          <button type="button" id="downloadBtn" disabled>Download</button>
-          <button type="reset" id="resetBtn">Reset</button>
-        </div>
-      </form>
-
-      <section class="result">
-        <div id="qrcode" aria-label="QR Code Result"></div>
-      </section>
     </main>
+</body>
 
-    <script src="js/script.js"></script>
-  </body>
 </html>
